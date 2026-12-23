@@ -58,6 +58,7 @@ class AgentStep(BaseModel):
     content: str = ""
     tool_name: str | None = None
     tool_input: dict[str, Any] | None = None
+    is_error: bool = False
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
@@ -68,3 +69,32 @@ class AgentStep(BaseModel):
         if self.kind is StepKind.ACT and self.tool_name is None:
             raise ValueError("an ACT step must set tool_name")
         return self
+
+
+class RunStatus(StrEnum):
+    """Why an agent run ended."""
+
+    COMPLETED = "completed"  # Claude gave its final answer
+    MAX_TURNS = "max_turns"  # hit the turn cap while still calling tools
+    TRUNCATED = "truncated"  # the response was cut off at max_tokens
+    REFUSED = "refused"  # Claude declined the request
+    UNEXPECTED_STOP = "unexpected_stop"  # any other stop_reason
+
+
+class AgentRun(BaseModel):
+    """The outcome of one agent run: the answer, why it ended, and every step taken."""
+
+    task: str
+    status: RunStatus
+    final_answer: str = ""
+    steps: list[AgentStep] = Field(default_factory=list)
+
+    @property
+    def total_input_tokens(self) -> int:
+        """Input tokens across every request in the run."""
+        return sum(step.input_tokens for step in self.steps)
+
+    @property
+    def total_output_tokens(self) -> int:
+        """Output tokens across every request in the run."""
+        return sum(step.output_tokens for step in self.steps)

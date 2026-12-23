@@ -23,9 +23,31 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     llm_max_tokens: int = Field(default=16_000, gt=0)
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # "summarized" returns a readable summary of Claude's reasoning for the trace;
+    # "omitted" returns empty thinking blocks. Billing is the same either way.
+    llm_thinking_display: Literal["summarized", "omitted"] = "summarized"
+    # On a safety refusal, let the API retry the request on a fallback model.
+    llm_refusal_fallback: bool = True
+    llm_fallback_beta: str = "server-side-fallback-2026-07-01"
 
-    # ---Agent loop---
-    max_agent_steps: int = Field(default=10, gt=0)
+    # USD per million tokens (input, output), used only to estimate a run's cost.
+    # Thinking tokens bill as output. Check current prices before relying on these.
+    model_prices_per_mtok: dict[str, tuple[float, float]] = {
+        "claude-opus-5-5": (4.00, 20.00),
+        "claude-sonnet-5-5": (2.00, 10.00),
+        "claude-haiku-5-5": (0.10, 0.50),
+    }
+
+    # --- Agent loop ---
+    # One turn = one request to Claude. Caps cost if the model keeps calling tools.
+    max_agent_turns: int = Field(default=10, gt=0)
+
+    # --- Command line ---
+    cli_preview_chars: int = Field(default=300, gt=0)  # trace lines longer than this are cut
+
+    # --- Job search tool ---
+    job_search_default_limit: int = Field(default=5, gt=0)
+    job_search_max_limit: int = Field(default=20, gt=0)
 
     # --- Scoring ---
     fit_score_min: int = 0

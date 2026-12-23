@@ -1,0 +1,168 @@
+[
+  {
+    "id": "job-001",
+    "title": "AI Engineer",
+    "company": "Lumen Labs",
+    "location": "Remote",
+    "description": "Build LLM agents with Python and the Anthropic API. Design tool-calling workflows, write evals, and ship features behind CI. Experience with RAG and vector search is a plus.",
+    "url": "https://jobs.example.com/lumen/ai-engineer",
+    "remote": true
+  },
+  {
+    "id": "job-002",
+    "title": "Senior SDET",
+    "company": "Northwind Health",
+    "location": "Bangalore, India",
+    "description": "Own test automation for a patient portal. Selenium, Playwright, Java and Python. Build CI pipelines in GitHub Actions and mentor QA engineers.",
+    "remote": false
+  },
+  {
+    "id": "job-003",
+    "title": "Machine Learning Engineer, LLM Evaluation",
+    "company": "Quanta AI",
+    "location": "Remote",
+    "description": "Design evaluation harnesses for large language models. Python, pytest, statistics. A testing background is valued: you will build regression suites for model behaviour.",
+    "url": "https://jobs.example.com/quanta/llm-eval",
+    "remote": true
+  },
+  {
+    "id": "job-004",
+    "title": "Full Stack Developer",
+    "company": "Brightpath Retail",
+    "location": "Pune, India",
+    "description": "React, TypeScript and Node.js on the front end, Java Spring Boot services on the back end. PostgreSQL, Docker, AWS.",
+    "remote": false
+  },
+  {
+    "id": "job-005",
+    "title": "Backend Engineer (Python)",
+    "company": "Ferro Logistics",
+    "location": "Berlin, Germany",
+    "description": "FastAPI microservices, PostgreSQL, Kafka. Some exposure to integrating LLM APIs for document extraction.",
+    "url": "https://jobs.example.com/ferro/backend-python",
+    "remote": false
+  },
+  {
+    "id": "job-006",
+    "title": "Applied AI Engineer",
+    "company": "Cobalt Finance",
+    "location": "London, UK",
+    "description": "Prototype and productionise generative AI features: retrieval augmented generation, prompt engineering, Python, evaluation pipelines. Hybrid, 2 days in office.",
+    "remote": false
+  },
+  {
+    "id": "job-007",
+    "title": "QA Automation Engineer",
+    "company": "Tessellate Games",
+    "location": "Remote",
+    "description": "Automate testing for multiplayer game services. Python, pytest, load testing, CI/CD. Experience testing AI-driven features is a bonus.",
+    "remote": true
+  },
+  {
+    "id": "job-008",
+    "title": "Data Engineer",
+    "company": "Meridian Energy",
+    "location": "Hyderabad, India",
+    "description": "Build batch and streaming pipelines with Spark, Airflow and Python. Data quality testing and SQL.",
+    "remote": false
+  },
+  {
+    "id": "job-009",
+    "title": "LLM Platform Engineer",
+    "company": "Arcadia Cloud",
+    "location": "Remote",
+    "description": "Run the internal platform that serves LLM agents to product teams: tool registries, tracing, cost tracking, rate limiting. Python and Go, Kubernetes.",
+    "url": "https://jobs.example.com/arcadia/llm-platform",
+    "remote": true
+  },
+  {
+    "id": "job-010",
+    "title": "Java Developer",
+    "company": "Granite Insurance",
+    "location": "Chennai, India",
+    "description": "Maintain Java 17 and Spring services for policy management. JUnit, Maven, Oracle.",
+    "remote": false
+  },
+  {
+    "id": "job-011",
+    "title": "AI Solutions Engineer",
+    "company": "Helix Consulting",
+    "location": "Bangalore, India",
+    "description": "Work with clients to design AI agents and RAG systems. Python, LangChain or direct SDK use, strong communication skills.",
+    "remote": false
+  },
+  {
+    "id": "job-012",
+    "title": "Software Engineer in Test, AI Products",
+    "company": "Orbital Docs",
+    "location": "Remote",
+    "description": "Bring test engineering rigor to LLM features: golden datasets, automated evals, flaky output detection. Python, Playwright, GitHub Actions.",
+    "url": "https://jobs.example.com/orbital/set-ai",
+    "remote": true
+  },
+  {
+    "id": "job-013",
+    "title": "Frontend Engineer",
+    "company": "Pebble Design",
+    "location": "Amsterdam, Netherlands",
+    "description": "Vue and TypeScript design systems. Accessibility, Storybook, visual regression testing.",
+    "remote": false
+  },
+  {
+    "id": "job-014",
+    "title": "Junior AI Engineer",
+    "company": "Sprout Education",
+    "location": "Remote",
+    "description": "Help build an AI tutor. Python, prompt engineering, basic evaluation. Mentorship provided; 1-2 years of experience.",
+    "remote": true
+  },
+  {
+    "id": "job-015",
+    "title": "DevOps Engineer",
+    "company": "Ironclad Security",
+    "location": "Pune, India",
+    "description": "Terraform, Kubernetes, GitHub Actions and observability. Python scripting for automation.",
+    "remote": false
+  },
+  {
+    "id": "job-016",
+    "title": "Senior AI Engineer, Agents",
+    "company": "Vantage Analytics",
+    "location": "New York, USA",
+    "description": "Lead development of autonomous agents that analyse business data. Python, tool use, evaluation, observability. 6+ years in software engineering.",
+    "url": "https://jobs.example.com/vantage/senior-ai-agents",
+    "remote": false
+  },
+  {
+    "id": "job-017",
+    "title": "Technical Writer",
+    "company": "Lumen Labs",
+    "location": "Remote",
+    "description": "Write developer documentation for an AI platform. Some Python reading ability helpful.",
+    "remote": true
+  },
+  {
+    "id": "job-018",
+    "title": "Python Developer",
+    "company": "Cascade Media",
+    "location": "Bangalore, India",
+    "description": "Django web applications, REST APIs, Celery. Writing unit and integration tests with pytest.",
+    "remote": false
+  },
+  {
+    "id": "job-019",
+    "title": "Generative AI Engineer",
+    "company": "Nimbus Telecom",
+    "location": "Hyderabad, India",
+    "description": "Build customer-support assistants with LLMs, retrieval and tool calling. Python, Docker, Azure. Evaluate quality with automated test suites.",
+    "remote": false
+  },
+  {
+    "id": "job-020",
+    "title": "Engineering Manager, Test Automation",
+    "company": "Keystone Banking",
+    "location": "Remote",
+    "description": "Manage a team of SDETs. Strategy for automation frameworks, CI quality gates and release confidence. Java and Python.",
+    "remote": true
+  }
+]
