@@ -54,6 +54,7 @@ class AgentStep(BaseModel):
     """One step of the agent loop, recorded for the live trace and the database."""
 
     step_number: int = Field(ge=1)
+    turn: int = Field(ge=1)  # which request to Claude produced this step
     kind: StepKind
     content: str = ""
     tool_name: str | None = None

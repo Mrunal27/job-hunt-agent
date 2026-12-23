@@ -67,11 +67,16 @@ def test_fit_score_bounds_inclusive(score: int) -> None:
 
 def test_act_step_requires_tool_name() -> None:
     with pytest.raises(ValidationError):
-        AgentStep(step_number=1, kind=StepKind.ACT)
+        AgentStep(step_number=1, turn=1, kind=StepKind.ACT)
 
 
 def test_think_step_defaults() -> None:
-    step = AgentStep(step_number=1, kind=StepKind.THINK, content="plan")
+    step = AgentStep(step_number=1, turn=1, kind=StepKind.THINK, content="plan")
     assert step.tool_name is None
     assert step.input_tokens == 0
     assert step.created_at.tzinfo is not None
+
+
+def test_step_turn_starts_at_one() -> None:
+    with pytest.raises(ValidationError):
+        AgentStep(step_number=1, turn=0, kind=StepKind.THINK)

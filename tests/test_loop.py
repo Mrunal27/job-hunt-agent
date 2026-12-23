@@ -191,3 +191,15 @@ def test_steps_are_numbered_and_streamed_to_the_listener() -> None:
     )
     assert [step.step_number for step in result.steps] == [1, 2, 3]
     assert seen == result.steps
+
+
+def test_steps_record_which_turn_produced_them() -> None:
+    first = message(
+        thinking("plan"),
+        tool_use("t1", "lookup", {"key": "a"}),
+        tool_use("t2", "lookup", {"key": "b"}),
+        stop_reason="tool_use",
+    )
+    result = run(FakeLLMClient(first, message(text("done"))))
+    # Both parallel calls and their results came from the first request.
+    assert [step.turn for step in result.steps] == [1, 1, 1, 1, 1, 2]

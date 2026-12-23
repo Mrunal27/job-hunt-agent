@@ -30,9 +30,11 @@ class _Recorder:
         self.steps: list[AgentStep] = []
         self._on_step = on_step
         self._usage: BetaUsage | None = None
+        self._turn = 0
 
     def new_response(self, usage: BetaUsage) -> None:
-        """Hold this response's token usage for the next step recorded."""
+        """Start a new turn and hold its token usage for the next step recorded."""
+        self._turn += 1
         self._usage = usage
 
     def add(
@@ -47,6 +49,7 @@ class _Recorder:
         usage, self._usage = self._usage, None
         step = AgentStep(
             step_number=len(self.steps) + 1,
+            turn=self._turn,
             kind=kind,
             content=content,
             tool_name=tool_name,

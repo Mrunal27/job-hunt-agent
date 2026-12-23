@@ -8,6 +8,7 @@ dependencies = [
     "anthropic>=2.25.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "streamlit>=1.69.0",
 ]
 
 [dependency-groups]
