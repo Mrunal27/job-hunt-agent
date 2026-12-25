@@ -8,11 +8,12 @@ from streamlit.testing.v1 import AppTest
 import ui.app
 from config import PROJECT_ROOT, Effort, settings
 from llm.client import LLMClient
-from models import FitScore, Job
+from models import DraftedBullet, FitScore, Job, JobDraft
 from tests.fakes import FakeLLMClient, message, text, thinking, tool_use
+from tools.drafting import BulletDraft, BulletDrafts
 from tools.resume import ResumeFacts
 from tools.scoring import FitAssessment
-from ui.app import jobs_table, resume_choices, save_upload
+from ui.app import jobs_table, ordered_drafts, resume_choices, save_upload
 from ui.results import RunResults
 
 FACTS = ResumeFacts(
@@ -191,3 +192,42 @@ def test_jobs_table_skips_scores_for_jobs_never_seen() -> None:
     )
     rows = jobs_table(results)
     assert [row["Title"] for row in rows] == ["AI Test Engineer"]
+
+
+def test_drafts_tab_marks_grounded_and_flagged_bullets(monkeypatch: pytest.MonkeyPatch) -> None:
+    quote = "Reduced flaky tests by 60% by adding retries with tracing and fixing race conditions."
+    fake = FakeLLMClient(
+        message(tool_use("t1", "job_search", {"query": "sdet"}), stop_reason="tool_use"),
+        message(tool_use("t2", "draft_bullets", {"job_id": "job-002"}), stop_reason="tool_use"),
+        message(text("Drafts are ready.")),
+        parsed=[
+            FACTS,  # draft_bullets reads the resume first
+            BulletDrafts(
+                bullets=[
+                    BulletDraft(text="Cut flaky tests by 60% with tracing", evidence=quote),
+                    BulletDraft(text="Cut flaky tests by 99% overnight", evidence=quote),
+                ]
+            ),
+        ],
+    )
+    use_fake(monkeypatch, fake)
+    app = start_app()
+    app.button[0].click().run()
+    assert not app.exception
+    page = all_markdown(app)
+    assert "✅ Cut flaky tests by 60% with tracing" in page
+    assert "⚠️ Cut flaky tests by 99% overnight" in page
+    assert "Senior SDET" in page  # the job's title heads its drafts
+    assert any("99" in caption.value for caption in app.caption)
+
+
+def test_drafts_are_ordered_by_fit_score() -> None:
+    bullet = DraftedBullet(text="t", evidence="e", grounded=True)
+    results = RunResults(
+        scores={
+            "low": FitScore(job_id="low", score=72, reasoning="r"),
+            "high": FitScore(job_id="high", score=90, reasoning="r"),
+        },
+        drafts={job_id: JobDraft(job_id=job_id, bullets=[bullet]) for job_id in ("low", "high")},
+    )
+    assert [draft.job_id for draft in ordered_drafts(results)] == ["high", "low"]

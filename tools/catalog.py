@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from llm.client import LLMClient
+from tools.drafting import DRAFT_BULLETS, DraftBulletsInput, draft_bullets
 from tools.job_search import JobSearchInput, job_search
 from tools.registry import Tool, ToolRegistry
 from tools.resume import READ_RESUME, ReadResumeInput, read_resume
@@ -34,6 +35,12 @@ SCORE_JOBS_DESCRIPTION = (
     "rather than once per job. Unknown ids are an error."
 )
 
+DRAFT_BULLETS_DESCRIPTION = (
+    "Draft tailored resume bullets for one job, by job id. Returns each bullet with the "
+    "resume quote that backs it, and whether it passed the grounding check (grounded) or "
+    "why not (issues). The candidate reviews every bullet; nothing is applied automatically."
+)
+
 
 def build_registry(llm: LLMClient, resume_path: Path) -> ToolRegistry:
     """Return a registry of every tool, wired to this run's LLM client and resume file."""
@@ -53,6 +60,14 @@ def build_registry(llm: LLMClient, resume_path: Path) -> ToolRegistry:
             description=SCORE_JOBS_DESCRIPTION,
             input_model=ScoreJobsInput,
             handler=lambda args: score_jobs(args, resume_path, llm),
+        )
+    )
+    registry.register(
+        Tool(
+            name=DRAFT_BULLETS,
+            description=DRAFT_BULLETS_DESCRIPTION,
+            input_model=DraftBulletsInput,
+            handler=lambda args: draft_bullets(args, resume_path, llm),
         )
     )
     return registry

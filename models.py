@@ -52,6 +52,22 @@ class FitScore(BaseModel):
     missing_skills: list[str] = Field(default_factory=list)
 
 
+class DraftedBullet(BaseModel):
+    """One tailored resume bullet, with the resume quote behind it and the grounding verdict."""
+
+    text: str
+    evidence: str  # the resume passage Claude says supports the bullet
+    grounded: bool  # True only if every grounding check passed
+    issues: list[str] = Field(default_factory=list)  # why it isn't grounded, for the human
+
+
+class JobDraft(BaseModel):
+    """Tailored bullets for one job, waiting for the candidate's review."""
+
+    job_id: str
+    bullets: list[DraftedBullet]
+
+
 class TokenUsage(BaseModel):
     """Tokens billed for one request to Claude."""
 

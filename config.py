@@ -71,6 +71,14 @@ class Settings(BaseSettings):
     # Bump when the scoring prompt or FitAssessment fields change, to ignore old cache entries.
     scoring_version: str = "v1"
 
+    # --- Drafting tool ---
+    draft_top_n: int = Field(default=3, gt=0)  # draft bullets for at most this many jobs...
+    draft_min_score: int = Field(default=70, ge=0, le=100)  # ...each scoring at least this
+    draft_bullets_min: int = Field(default=3, gt=0)
+    draft_bullets_max: int = Field(default=5, gt=0)
+    # Bump when the drafting prompt or BulletDrafts fields change, to ignore old cache entries.
+    drafting_version: str = "v1"
+
     # --- Paths ---
     # sample_data/ is committed (fictional data only); data/ is gitignored (personal data).
     mock_jobs_path: Path = PROJECT_ROOT / "sample_data" / "mock_jobs.json"

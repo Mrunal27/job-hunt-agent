@@ -96,9 +96,11 @@ def default_registry() -> ToolRegistry:
 
 def test_default_registry_offers_tools_in_workflow_order() -> None:
     definitions = default_registry().definitions()
-    assert [d["name"] for d in definitions] == ["read_resume", "job_search", "score_jobs"]
+    names = [d["name"] for d in definitions]
+    assert names == ["read_resume", "job_search", "score_jobs", "draft_bullets"]
     assert definitions[1]["input_schema"]["required"] == ["query"]
     assert definitions[2]["input_schema"]["required"] == ["job_ids"]
+    assert definitions[3]["input_schema"]["required"] == ["job_id"]
 
 
 def test_score_jobs_rejects_more_ids_than_the_limit() -> None:

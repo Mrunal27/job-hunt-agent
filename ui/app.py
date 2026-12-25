@@ -17,7 +17,7 @@ from agent.loop import run_agent
 from agent.reporting import describe_api_error, estimate_cost
 from config import Effort, settings
 from llm.client import AnthropicClient, LLMClient
-from models import AgentRun, AgentStep, RunStatus, StepKind
+from models import AgentRun, AgentStep, JobDraft, RunStatus, StepKind
 from tools.catalog import build_registry
 from tools.resume import ResumeProfile, read_resume
 from ui.results import RunResults, collect_results
@@ -31,6 +31,8 @@ RUN_KEY = "last_run"  # st.session_state key for the finished AgentRun
 MODEL_KEY = "last_model"  # ...and for the model it ran on, to price it
 PREVIEW_KEY = "resume_preview"  # (resume path, parsed profile) from the Parse button
 SAMPLE_RESUME_LABEL = "Sample resume (fictional)"
+GROUNDED_ICON = "✅"
+FLAGGED_ICON = "⚠️"
 
 STATUS_NOTES = {
     RunStatus.MAX_TURNS: "Stopped at the turn limit before answering. Raise max turns to go on.",
@@ -111,11 +113,13 @@ def render_result(run: AgentRun, model: str) -> None:
     columns[4].metric("Est. cost", f"${cost:.4f}" if cost is not None else "n/a")
 
     results = collect_results(run)
-    answer_tab, jobs_tab, resume_tab, trace_tab = st.tabs(
-        ["Answer details", "Jobs", "Resume", "Trace"]
+    answer_tab, jobs_tab, drafts_tab, resume_tab, trace_tab = st.tabs(
+        ["Answer details", "Jobs", "Drafts", "Resume", "Trace"]
     )
     with jobs_tab:
         render_jobs(results)
+    with drafts_tab:
+        render_drafts(results)
     with resume_tab:
         profile = results.profile
         if profile is None:
@@ -171,6 +175,45 @@ def render_jobs(results: RunResults) -> None:
         },
     )
     st.caption("Hover over a cell to read it in full. Links open the posting in a new tab.")
+
+
+def ordered_drafts(results: RunResults) -> list[JobDraft]:
+    """The run's drafts, best-scoring job first (unscored jobs last)."""
+
+    def fit(draft: JobDraft) -> int:
+        score = results.scores.get(draft.job_id)
+        return score.score if score is not None else settings.fit_score_min - 1
+
+    return sorted(results.drafts.values(), key=fit, reverse=True)
+
+
+def render_drafts(results: RunResults) -> None:
+    """Draw each job's tailored bullets, marking which passed the grounding check."""
+    drafts = ordered_drafts(results)
+    if not drafts:
+        st.info("The agent didn't draft bullets in this run (no job scored high enough).")
+        return
+    bullets = [bullet for draft in drafts for bullet in draft.bullets]
+    flagged = sum(not bullet.grounded for bullet in bullets)
+    st.caption(
+        f"{len(bullets)} bullets for {len(drafts)} jobs; {flagged} flagged. "
+        f"{GROUNDED_ICON} = the quoted evidence is in your resume and every number in the "
+        f"bullet appears there too. Review all of them before using any."
+    )
+    for draft in drafts:
+        job = results.jobs.get(draft.job_id)
+        score = results.scores.get(draft.job_id)
+        title = f"{job.title} · {job.company}" if job is not None else draft.job_id
+        if score is not None:
+            title += f" · fit {score.score}"
+        with st.container(border=True):
+            st.markdown(f"**{title}**")
+            for bullet in draft.bullets:
+                icon = GROUNDED_ICON if bullet.grounded else FLAGGED_ICON
+                st.markdown(f"{icon} {bullet.text}")
+                st.caption(f"Evidence: “{bullet.evidence}”")
+                for issue in bullet.issues:
+                    st.caption(f"{FLAGGED_ICON} {issue}")
 
 
 def render_profile(profile: ResumeProfile) -> None:
@@ -290,7 +333,8 @@ def main() -> None:
     st.title("🔎 Job-Hunt Agent")
     st.caption(
         "Give the agent a goal and watch it think, call tools and observe the results. "
-        "It reads the chosen resume, searches 20 mock jobs and scores the best ones."
+        "It reads the chosen resume, searches 20 mock jobs, scores the best ones and drafts "
+        "tailored bullets for the top matches."
     )
     model, effort, max_turns = sidebar()
     resume_path = resume_picker()

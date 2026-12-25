@@ -1,6 +1,7 @@
 """Tests for collect_results: typed results pulled out of a finished run."""
 
-from models import AgentRun, AgentStep, FitScore, Job, RunStatus, StepKind
+from models import AgentRun, AgentStep, DraftedBullet, FitScore, Job, JobDraft, RunStatus, StepKind
+from tools.drafting import DRAFT_BULLETS, DraftBulletsResult
 from tools.job_search import JobSearchResult
 from tools.resume import READ_RESUME, ResumeProfile
 from tools.scoring import SCORE_JOBS, ScoreJobsResult
@@ -101,3 +102,23 @@ def test_failed_tool_calls_add_no_jobs_or_scores() -> None:
     )
     results = collect_results(run)
     assert results.jobs == {} and results.scores == {}
+
+
+def draft_step(number: int, job_id: str, *texts: str) -> AgentStep:
+    """A draft_bullets OBSERVE step with grounded bullets of the given texts."""
+    bullets = [DraftedBullet(text=t, evidence="e", grounded=True) for t in texts]
+    result = DraftBulletsResult(job_id=job_id, bullets=bullets)
+    return observe(number, DRAFT_BULLETS, result.model_dump_json())
+
+
+def test_collects_drafts_by_job_id() -> None:
+    run = make_run(draft_step(1, "j1", "a", "b"), draft_step(2, "j2", "c"))
+    drafts = collect_results(run).drafts
+    assert set(drafts) == {"j1", "j2"}
+    assert isinstance(drafts["j1"], JobDraft)
+    assert [b.text for b in drafts["j1"].bullets] == ["a", "b"]
+
+
+def test_a_failed_draft_call_adds_nothing() -> None:
+    run = make_run(observe(1, DRAFT_BULLETS, "unknown job id: job-999", is_error=True))
+    assert collect_results(run).drafts == {}
