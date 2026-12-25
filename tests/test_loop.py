@@ -6,9 +6,9 @@ from pydantic import BaseModel
 
 from agent.loop import run_agent
 from agent.prompts import SYSTEM_PROMPT
-from models import AgentRun, AgentStep, RunStatus, StepKind
+from models import AgentRun, AgentStep, RunStatus, StepKind, TokenUsage
 from tests.fakes import FakeLLMClient, message, text, thinking, tool_use
-from tools.registry import Tool, ToolRegistry
+from tools.registry import Tool, ToolOutput, ToolRegistry
 
 
 class LookupInput(BaseModel):
@@ -203,3 +203,34 @@ def test_steps_record_which_turn_produced_them() -> None:
     result = run(FakeLLMClient(first, message(text("done"))))
     # Both parallel calls and their results came from the first request.
     assert [step.turn for step in result.steps] == [1, 1, 1, 1, 1, 2]
+
+
+def test_tokens_spent_inside_a_tool_are_added_to_its_observe_step() -> None:
+    class CostlyOutput(ToolOutput):
+        """A tool result that spent tokens inside the tool."""
+
+        value: str
+
+    registry = ToolRegistry()
+    registry.register(
+        Tool(
+            name="costly",
+            description="Spends tokens.",
+            input_model=LookupInput,
+            handler=lambda _args: CostlyOutput(
+                value="x", usage=TokenUsage(input_tokens=700, output_tokens=90)
+            ),
+        )
+    )
+    first = message(
+        tool_use("t1", "costly", {"key": "a"}),
+        stop_reason="tool_use",
+        input_tokens=100,
+        output_tokens=30,
+    )
+    second = message(text("done"), input_tokens=250, output_tokens=40)
+    result = run_agent("find jobs", FakeLLMClient(first, second), registry)
+    observe = result.steps[1]
+    assert (observe.input_tokens, observe.output_tokens) == (700, 90)
+    assert result.total_input_tokens == 100 + 700 + 250
+    assert result.total_output_tokens == 30 + 90 + 40

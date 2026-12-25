@@ -7,6 +7,7 @@ guard, opening an expander would call Claude again and spend money.
 """
 
 import json
+from pathlib import Path
 from typing import cast
 
 import streamlit as st
@@ -18,6 +19,8 @@ from config import Effort, settings
 from llm.client import AnthropicClient, LLMClient
 from models import AgentRun, AgentStep, RunStatus, StepKind
 from tools.catalog import build_registry
+from tools.resume import ResumeProfile, read_resume
+from ui.results import collect_results
 from ui.trace_view import group_by_turn, step_label
 
 EFFORT_LEVELS: list[Effort] = ["low", "medium", "high", "xhigh", "max"]
@@ -26,6 +29,8 @@ EXAMPLE_GOAL = (
 )
 RUN_KEY = "last_run"  # st.session_state key for the finished AgentRun
 MODEL_KEY = "last_model"  # ...and for the model it ran on, to price it
+PREVIEW_KEY = "resume_preview"  # (resume path, parsed profile) from the Parse button
+SAMPLE_RESUME_LABEL = "Sample resume (fictional)"
 
 STATUS_NOTES = {
     RunStatus.MAX_TURNS: "Stopped at the turn limit before answering. Raise max turns to go on.",
@@ -105,8 +110,86 @@ def render_result(run: AgentRun, model: str) -> None:
     columns[3].metric("Tokens out", f"{run.total_output_tokens:,}")
     columns[4].metric("Est. cost", f"${cost:.4f}" if cost is not None else "n/a")
 
-    st.subheader("Trace")
-    render_trace(run)
+    answer_tab, resume_tab, trace_tab = st.tabs(["Answer details", "Resume", "Trace"])
+    with resume_tab:
+        profile = collect_results(run).profile
+        if profile is None:
+            st.info("The agent didn't read a resume in this run.")
+        else:
+            render_profile(profile)
+    with trace_tab:
+        render_trace(run)
+    with answer_tab:
+        st.caption("Totals above count every request, including Claude calls made inside tools.")
+
+
+def render_profile(profile: ResumeProfile) -> None:
+    """Draw a parsed resume: summary, headline numbers, skills, titles and highlights."""
+    st.markdown(f"**{profile.summary}**")
+    columns = st.columns(3)
+    columns[0].metric("Years of experience", f"{profile.years_experience:g}")
+    columns[1].metric("Skills found", len(profile.skills))
+    columns[2].metric("Past titles", len(profile.job_titles))
+    st.markdown("**Skills:** " + " ".join(f"`{skill}`" for skill in profile.skills))
+    st.markdown("**Titles:** " + " → ".join(profile.job_titles))
+    if profile.highlights:
+        st.markdown("**Highlights**\n" + "\n".join(f"- {item}" for item in profile.highlights))
+
+
+def save_upload(name: str, data: bytes, upload_dir: Path) -> Path:
+    """Save an uploaded resume under data/ (gitignored) and return its path.
+
+    Only the file name is kept, so a name like '../../x.pdf' can't write outside the folder.
+    """
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    path = upload_dir / Path(name).name
+    path.write_bytes(data)
+    return path
+
+
+def resume_choices(upload_dir: Path) -> dict[str, Path]:
+    """The resumes the user can pick: the fictional sample, then any uploaded ones."""
+    choices = {SAMPLE_RESUME_LABEL: settings.sample_resume_path}
+    if upload_dir.exists():
+        for path in sorted(upload_dir.iterdir()):
+            if path.suffix.lower() in settings.resume_formats:
+                choices[path.name] = path
+    return choices
+
+
+def resume_picker() -> Path:
+    """Sidebar: upload a resume or choose one; returns the chosen file."""
+    st.sidebar.header("Resume")
+    uploaded = st.sidebar.file_uploader(
+        "Upload your resume",
+        type=[suffix.lstrip(".") for suffix in settings.resume_formats],
+        help="Saved only on this machine, in data/uploads (gitignored).",
+    )
+    new_name = None
+    if uploaded is not None:
+        new_name = save_upload(uploaded.name, uploaded.getvalue(), settings.upload_dir).name
+    choices = resume_choices(settings.upload_dir)
+    labels = list(choices)
+    choice = st.sidebar.selectbox(
+        "Use", labels, index=labels.index(new_name) if new_name in labels else 0
+    )
+    return choices[choice]
+
+
+def preview_resume(resume_path: Path, model: str, effort: Effort) -> None:
+    """Parse the chosen resume (cached after the first time) and keep it for display."""
+    try:
+        profile = read_resume(resume_path, make_llm(model, effort))
+    except ValueError as exc:  # unsupported format, empty or scanned PDF, no structured output
+        st.error(str(exc))
+        return
+    except Exception as exc:
+        message = describe_api_error(exc)
+        if message is None:
+            raise
+        st.error(message)
+        return
+    st.session_state[PREVIEW_KEY] = (resume_path, profile)
 
 
 def sidebar() -> tuple[str, Effort, int]:
@@ -129,14 +212,17 @@ def sidebar() -> tuple[str, Effort, int]:
     return model, effort, max_turns
 
 
-def run_live(goal: str, model: str, effort: Effort, max_turns: int) -> AgentRun | None:
+def run_live(
+    goal: str, model: str, effort: Effort, max_turns: int, resume_path: Path
+) -> AgentRun | None:
     """Run the agent, drawing its trace live. Returns None (after showing why) on API errors."""
     st.subheader("Trace (live)")
+    llm = make_llm(model, effort)
     try:
         return run_agent(
             goal,
-            make_llm(model, effort),
-            build_registry(),
+            llm,
+            build_registry(llm, resume_path),
             max_turns=max_turns,
             on_step=LiveTrace(),
         )
@@ -154,9 +240,16 @@ def main() -> None:
     st.title("🔎 Job-Hunt Agent")
     st.caption(
         "Give the agent a goal and watch it think, call tools and observe the results. "
-        "It searches 20 mock jobs for now."
+        "It reads the chosen resume and searches 20 mock jobs."
     )
     model, effort, max_turns = sidebar()
+    resume_path = resume_picker()
+    if st.sidebar.button("Parse resume", help="One Claude call the first time; cached after."):
+        preview_resume(resume_path, model, effort)
+    preview = st.session_state.get(PREVIEW_KEY)
+    if preview is not None and preview[0] == resume_path:
+        with st.expander(f"Parsed resume: {resume_path.name}", expanded=True):
+            render_profile(cast(ResumeProfile, preview[1]))
 
     with st.form("goal_form"):
         goal = st.text_area("Goal", value=EXAMPLE_GOAL, height=100)
@@ -166,7 +259,7 @@ def main() -> None:
         if not goal.strip():
             st.warning("Type a goal first.")
             return
-        run = run_live(goal, model, effort, max_turns)
+        run = run_live(goal, model, effort, max_turns, resume_path)
         if run is not None:
             st.session_state[RUN_KEY] = run
             st.session_state[MODEL_KEY] = model

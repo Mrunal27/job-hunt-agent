@@ -1,12 +1,24 @@
 """Tests for the Streamlit page, run headless with AppTest and a scripted fake client."""
 
+from pathlib import Path
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
 import ui.app
-from config import PROJECT_ROOT, Effort
+from config import PROJECT_ROOT, Effort, settings
 from llm.client import LLMClient
 from tests.fakes import FakeLLMClient, message, text, thinking, tool_use
+from tools.resume import ResumeFacts
+from ui.app import resume_choices, save_upload
+
+FACTS = ResumeFacts(
+    summary="Senior SDET moving into AI engineering.",
+    years_experience=7,
+    skills=["Python", "pytest", "Playwright"],
+    job_titles=["Senior SDET", "SDET"],
+    highlights=["Built a 2,400-test regression suite."],
+)
 
 APP_TIMEOUT_SECONDS = 30
 APP_SCRIPT = PROJECT_ROOT / "streamlit_app.py"
@@ -83,3 +95,54 @@ def test_empty_goal_shows_a_warning_and_does_not_run(fake_llm: FakeLLMClient) ->
     app.button[0].click().run()
     assert [warning.value for warning in app.warning] == ["Type a goal first."]
     assert fake_llm.requests == []
+
+
+def use_fake(monkeypatch: pytest.MonkeyPatch, fake: FakeLLMClient) -> None:
+    """Make the page use the given fake client."""
+
+    def make_fake(model: str, effort: Effort) -> LLMClient:
+        return fake
+
+    monkeypatch.setattr(ui.app, "make_llm", make_fake)
+
+
+def test_resume_tab_shows_the_profile_the_agent_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeLLMClient(
+        message(tool_use("t1", "read_resume", {}), stop_reason="tool_use"),
+        message(text("Searching is next.")),
+        parsed=[FACTS],
+    )
+    use_fake(monkeypatch, fake)
+    app = start_app()
+    app.button[0].click().run()
+    assert not app.exception
+    page = all_markdown(app)
+    assert "Senior SDET moving into AI engineering." in page
+    assert "`Playwright`" in page
+
+
+def test_parse_button_previews_the_resume_without_running_the_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeLLMClient(parsed=[FACTS])
+    use_fake(monkeypatch, fake)
+    app = start_app()
+    parse_button = next(b for b in app.sidebar.button if b.label == "Parse resume")
+    parse_button.click().run()
+    assert not app.exception
+    assert "`pytest`" in all_markdown(app)
+    assert fake.requests == []  # no agent run, only the one structured call
+    assert len(fake.parse_requests) == 1
+
+
+def test_save_upload_keeps_only_the_file_name(tmp_path: Path) -> None:
+    path = save_upload("../../outside.pdf", b"%PDF", tmp_path)
+    assert path == tmp_path / "outside.pdf"
+    assert path.read_bytes() == b"%PDF"
+
+
+def test_resume_choices_list_the_sample_then_supported_uploads(tmp_path: Path) -> None:
+    (tmp_path / "mine.pdf").write_bytes(b"%PDF")
+    (tmp_path / "notes.docx").write_bytes(b"x")
+    choices = resume_choices(tmp_path)
+    assert list(choices.values()) == [settings.sample_resume_path, tmp_path / "mine.pdf"]

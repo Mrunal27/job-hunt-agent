@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from agent.loop import run_agent
 from agent.reporting import describe_api_error, estimate_cost, preview
@@ -41,6 +42,12 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent", description="Run the job-hunt agent once.")
     parser.add_argument("task", help="What to search for, in plain English.")
     parser.add_argument("--max-turns", type=int, default=settings.max_agent_turns)
+    parser.add_argument(
+        "--resume",
+        type=Path,
+        default=settings.sample_resume_path,
+        help="PDF, Markdown or text resume (default: the fictional sample).",
+    )
     args = parser.parse_args(argv)
 
     # Windows consoles default to a legacy code page; Claude's replies can contain any
@@ -50,11 +57,12 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
 
     model = settings.anthropic_model
     print(f"model={model}  effort={settings.llm_effort}\n")
+    client = llm or AnthropicClient()
     try:
         run = run_agent(
             args.task,
-            llm or AnthropicClient(),
-            build_registry(),
+            client,
+            build_registry(client, args.resume),
             max_turns=args.max_turns,
             on_step=lambda step: print(format_step(step), flush=True),
         )

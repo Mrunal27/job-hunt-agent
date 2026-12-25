@@ -1,10 +1,12 @@
 """Tool registry: which tools Claude may call, the schemas it sees, and safe execution."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
+
+from models import TokenUsage
 
 
 @dataclass(frozen=True)
@@ -17,12 +19,22 @@ class Tool:
     handler: Callable[[Any], BaseModel]
 
 
+class ToolOutput(BaseModel):
+    """Base for tool results that spend tokens inside the tool (e.g. a call to Claude).
+
+    `usage` is excluded from the JSON sent back to Claude: it is for our cost tracking only.
+    """
+
+    usage: TokenUsage = Field(default_factory=TokenUsage, exclude=True)
+
+
 @dataclass(frozen=True)
 class ToolOutcome:
     """The result of one tool call, ready to send back to Claude as a tool_result."""
 
     content: str
     is_error: bool = False
+    usage: TokenUsage = field(default_factory=TokenUsage)
 
 
 class ToolRegistry:
@@ -67,4 +79,5 @@ class ToolRegistry:
             result = tool.handler(args)
         except Exception as exc:  # a tool bug must not crash the agent loop
             return ToolOutcome(f"{name} failed: {type(exc).__name__}: {exc}", is_error=True)
-        return ToolOutcome(result.model_dump_json())
+        usage = result.usage if isinstance(result, ToolOutput) else TokenUsage()
+        return ToolOutcome(result.model_dump_json(), usage=usage)

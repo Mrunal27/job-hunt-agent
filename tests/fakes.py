@@ -1,8 +1,13 @@
 """A scripted stand-in for Claude, plus builders for realistic SDK response objects."""
 
-from typing import Any
+from typing import Any, TypeVar
 
 from anthropic.types.beta import BetaMessage, BetaMessageParam
+from pydantic import BaseModel
+
+from models import TokenUsage
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
 def text(value: str) -> dict[str, Any]:
@@ -44,9 +49,17 @@ def message(
 class FakeLLMClient:
     """Returns pre-scripted responses in order and records every request it receives."""
 
-    def __init__(self, *responses: BetaMessage) -> None:
+    def __init__(
+        self,
+        *responses: BetaMessage,
+        parsed: list[BaseModel] | None = None,
+        parse_usage: TokenUsage | None = None,
+    ) -> None:
         self._responses = list(responses)
+        self._parsed = list(parsed or [])
+        self._parse_usage = parse_usage or TokenUsage(input_tokens=500, output_tokens=150)
         self.requests: list[dict[str, Any]] = []
+        self.parse_requests: list[dict[str, Any]] = []
 
     def create(
         self,
@@ -61,3 +74,17 @@ class FakeLLMClient:
         if not self._responses:
             raise AssertionError("the agent made more requests than the test scripted")
         return self._responses.pop(0)
+
+    def parse(
+        self, *, system: str, prompt: str, output_model: type[ModelT]
+    ) -> tuple[ModelT, TokenUsage]:
+        """Record the request, then return the next scripted structured output."""
+        self.parse_requests.append(
+            {"system": system, "prompt": prompt, "output_model": output_model}
+        )
+        if not self._parsed:
+            raise AssertionError("a tool made more structured calls than the test scripted")
+        value = self._parsed.pop(0)
+        if not isinstance(value, output_model):
+            raise AssertionError(f"scripted {type(value).__name__}, asked for {output_model}")
+        return value, self._parse_usage

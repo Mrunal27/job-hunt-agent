@@ -13,7 +13,7 @@ from anthropic.types.beta import (
 from agent.prompts import SYSTEM_PROMPT
 from config import settings
 from llm.client import LLMClient
-from models import AgentRun, AgentStep, RunStatus, StepKind
+from models import AgentRun, AgentStep, RunStatus, StepKind, TokenUsage
 from tools.registry import ToolRegistry
 
 STOP_STATUS = {
@@ -44,9 +44,14 @@ class _Recorder:
         tool_name: str | None = None,
         tool_input: dict[str, Any] | None = None,
         is_error: bool = False,
+        tool_usage: TokenUsage | None = None,
     ) -> None:
-        """Record one step; the first step after a response carries its token counts."""
+        """Record one step; the first step after a response carries its token counts.
+
+        `tool_usage` adds tokens a tool spent itself (its own calls to Claude) to the step.
+        """
         usage, self._usage = self._usage, None
+        extra = tool_usage or TokenUsage()
         step = AgentStep(
             step_number=len(self.steps) + 1,
             turn=self._turn,
@@ -55,8 +60,8 @@ class _Recorder:
             tool_name=tool_name,
             tool_input=tool_input,
             is_error=is_error,
-            input_tokens=usage.input_tokens if usage else 0,
-            output_tokens=usage.output_tokens if usage else 0,
+            input_tokens=(usage.input_tokens if usage else 0) + extra.input_tokens,
+            output_tokens=(usage.output_tokens if usage else 0) + extra.output_tokens,
         )
         self.steps.append(step)
         if self._on_step is not None:
@@ -112,6 +117,7 @@ def _run_tools(
             content=outcome.content,
             tool_name=call.name,
             is_error=outcome.is_error,
+            tool_usage=outcome.usage,
         )
         results.append(
             {

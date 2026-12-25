@@ -38,6 +38,8 @@ class Resume(BaseModel):
     years_experience: float = Field(ge=0)
     skills: list[str] = Field(default_factory=list)
     job_titles: list[str] = Field(default_factory=list)
+    summary: str = ""
+    highlights: list[str] = Field(default_factory=list)
 
 
 class FitScore(BaseModel):
@@ -48,6 +50,13 @@ class FitScore(BaseModel):
     reasoning: str
     matched_skills: list[str] = Field(default_factory=list)
     missing_skills: list[str] = Field(default_factory=list)
+
+
+class TokenUsage(BaseModel):
+    """Tokens billed for one request to Claude."""
+
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
 
 
 class AgentStep(BaseModel):

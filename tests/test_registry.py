@@ -5,9 +5,12 @@ import json
 import pytest
 from pydantic import BaseModel, Field
 
+from config import settings
+from models import TokenUsage
+from tests.fakes import FakeLLMClient
 from tools.catalog import build_registry
 from tools.job_search import JobSearchResult
-from tools.registry import Tool, ToolRegistry
+from tools.registry import Tool, ToolOutput, ToolRegistry
 
 
 class EchoInput(BaseModel):
@@ -86,14 +89,41 @@ def test_handler_exception_is_an_error_result_not_a_crash(registry: ToolRegistry
     assert "disk on fire" in outcome.content
 
 
-def test_default_registry_offers_job_search() -> None:
-    definitions = build_registry().definitions()
-    assert [d["name"] for d in definitions] == ["job_search"]
-    assert definitions[0]["input_schema"]["required"] == ["query"]
+def default_registry() -> ToolRegistry:
+    """The real tool set, wired to a fake client and the sample resume."""
+    return build_registry(FakeLLMClient(), settings.sample_resume_path)
+
+
+def test_default_registry_offers_read_resume_then_job_search() -> None:
+    definitions = default_registry().definitions()
+    assert [d["name"] for d in definitions] == ["read_resume", "job_search"]
+    assert definitions[1]["input_schema"]["required"] == ["query"]
 
 
 def test_default_registry_runs_job_search_end_to_end() -> None:
-    outcome = build_registry().execute("job_search", {"query": "sdet", "limit": 2})
+    outcome = default_registry().execute("job_search", {"query": "sdet", "limit": 2})
     assert outcome.is_error is False
     result = JobSearchResult.model_validate_json(outcome.content)
     assert 0 < len(result.jobs) <= 2
+
+
+class CostlyOutput(ToolOutput):
+    """A tool result that spent tokens inside the tool."""
+
+    answer: str
+
+
+def test_tool_usage_is_reported_but_not_sent_to_claude() -> None:
+    spent = TokenUsage(input_tokens=40, output_tokens=10)
+    registry = ToolRegistry()
+    registry.register(
+        Tool(
+            name="costly",
+            description="Spends tokens.",
+            input_model=EchoInput,
+            handler=lambda _args: CostlyOutput(answer="ok", usage=spent),
+        )
+    )
+    outcome = registry.execute("costly", {"text": "hi"})
+    assert json.loads(outcome.content) == {"answer": "ok"}
+    assert outcome.usage == spent

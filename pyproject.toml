@@ -8,6 +8,7 @@ dependencies = [
     "anthropic>=2.25.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pypdf>=7.4.2",
     "streamlit>=1.69.0",
 ]
 

@@ -67,7 +67,16 @@ class Settings(BaseSettings):
     # --- Paths ---
     # sample_data/ is committed (fictional data only); data/ is gitignored (personal data).
     mock_jobs_path: Path = PROJECT_ROOT / "sample_data" / "mock_jobs.json"
+    sample_resume_path: Path = PROJECT_ROOT / "sample_data" / "sample_resume.md"
+    data_dir: Path = PROJECT_ROOT / "data"
+    upload_dir: Path = PROJECT_ROOT / "data" / "uploads"  # resumes uploaded in the UI
+    cache_dir: Path = PROJECT_ROOT / "data" / "cache"  # parsed resumes, keyed by content hash
     db_path: Path = PROJECT_ROOT / "data" / "job_hunt.db"
+
+    # --- Resume tool ---
+    resume_formats: tuple[str, ...] = (".pdf", ".md", ".txt")
+    # Bump when the parsing prompt or Resume fields change, so old cache entries are ignored.
+    resume_parser_version: str = "v1"
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

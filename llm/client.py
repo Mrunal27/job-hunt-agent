@@ -1,11 +1,15 @@
 """The agent's only door to Claude: a Protocol, plus the real Anthropic implementation."""
 
-from typing import Any, Protocol, cast
+from typing import Any, Protocol, TypeVar, cast
 
 import anthropic
 from anthropic.types.beta import BetaMessage, BetaMessageParam, BetaToolUnionParam
+from pydantic import BaseModel
 
 from config import Effort, settings
+from models import TokenUsage
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
 class LLMClient(Protocol):
@@ -19,6 +23,12 @@ class LLMClient(Protocol):
         tools: list[dict[str, Any]],
     ) -> BetaMessage:
         """Send the conversation so far and return Claude's next message."""
+        ...
+
+    def parse(
+        self, *, system: str, prompt: str, output_model: type[ModelT]
+    ) -> tuple[ModelT, TokenUsage]:
+        """One structured-output request: Claude's reply, validated as `output_model`."""
         ...
 
 
@@ -62,3 +72,30 @@ class AnthropicClient:
             betas=[settings.llm_fallback_beta] if self.uses_fallback else anthropic.omit,
             fallbacks="default" if self.uses_fallback else anthropic.omit,
         )
+
+    def parse(
+        self, *, system: str, prompt: str, output_model: type[ModelT]
+    ) -> tuple[ModelT, TokenUsage]:
+        """One structured-output request, used by tools that need Claude as a function.
+
+        The SDK turns `output_model` into a JSON schema the reply must follow, then
+        validates the reply with Pydantic, so we get a typed object, not text to parse.
+        """
+        response = self._client.beta.messages.parse(
+            model=self.model,
+            max_tokens=settings.llm_max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+            output_format=output_model,
+            thinking={"type": "adaptive", "display": settings.llm_thinking_display},
+            output_config={"effort": self.effort},
+            betas=[settings.llm_fallback_beta] if self.uses_fallback else anthropic.omit,
+            fallbacks="default" if self.uses_fallback else anthropic.omit,
+        )
+        if response.parsed_output is None:
+            # A refusal or a reply cut off at max_tokens has no valid structured output.
+            raise ValueError(f"no structured output (stop_reason={response.stop_reason})")
+        usage = TokenUsage(
+            input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens
+        )
+        return response.parsed_output, usage
