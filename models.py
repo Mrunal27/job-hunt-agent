@@ -58,6 +58,13 @@ class TokenUsage(BaseModel):
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
 
+    def __add__(self, other: "TokenUsage") -> "TokenUsage":
+        """Usage of two requests together, so `a + b` and `sum(..., TokenUsage())` work."""
+        return TokenUsage(
+            input_tokens=self.input_tokens + other.input_tokens,
+            output_tokens=self.output_tokens + other.output_tokens,
+        )
+
 
 class AgentStep(BaseModel):
     """One step of the agent loop, recorded for the live trace and the database."""

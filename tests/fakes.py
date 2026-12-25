@@ -1,10 +1,12 @@
 """A scripted stand-in for Claude, plus builders for realistic SDK response objects."""
 
+import threading
 from typing import Any, TypeVar
 
 from anthropic.types.beta import BetaMessage, BetaMessageParam
 from pydantic import BaseModel
 
+from config import Effort
 from models import TokenUsage
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -60,6 +62,8 @@ class FakeLLMClient:
         self._parse_usage = parse_usage or TokenUsage(input_tokens=500, output_tokens=150)
         self.requests: list[dict[str, Any]] = []
         self.parse_requests: list[dict[str, Any]] = []
+        # Tools may call parse() from several threads at once (score_jobs does).
+        self._lock = threading.Lock()
 
     def create(
         self,
@@ -76,15 +80,20 @@ class FakeLLMClient:
         return self._responses.pop(0)
 
     def parse(
-        self, *, system: str, prompt: str, output_model: type[ModelT]
+        self,
+        *,
+        system: str,
+        prompt: str,
+        output_model: type[ModelT],
+        effort: Effort | None = None,
     ) -> tuple[ModelT, TokenUsage]:
         """Record the request, then return the next scripted structured output."""
-        self.parse_requests.append(
-            {"system": system, "prompt": prompt, "output_model": output_model}
-        )
-        if not self._parsed:
-            raise AssertionError("a tool made more structured calls than the test scripted")
-        value = self._parsed.pop(0)
+        with self._lock:
+            request = {"system": system, "prompt": prompt, "output_model": output_model}
+            self.parse_requests.append({**request, "effort": effort})
+            if not self._parsed:
+                raise AssertionError("a tool made more structured calls than the test scripted")
+            value = self._parsed.pop(0)
         if not isinstance(value, output_model):
             raise AssertionError(f"scripted {type(value).__name__}, asked for {output_model}")
         return value, self._parse_usage

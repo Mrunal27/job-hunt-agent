@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # "summarized" returns a readable summary of Claude's reasoning for the trace;
     # "omitted" returns empty thinking blocks. Billing is the same either way.
     llm_thinking_display: Literal["summarized", "omitted"] = "summarized"
+    # Effort for Claude calls made inside tools (scoring, drafting): narrow, well-specified
+    # tasks, so low effort keeps thinking tokens (billed as output) down.
+    tool_effort: Effort = "low"
     # On a safety refusal, let the API retry the request on a fallback model.
     llm_refusal_fallback: bool = True
     llm_fallback_beta: str = "server-side-fallback-2026-07-01"
@@ -60,9 +63,13 @@ class Settings(BaseSettings):
     job_search_default_limit: int = Field(default=5, gt=0)
     job_search_max_limit: int = Field(default=20, gt=0)
 
-    # --- Scoring ---
+    # --- Scoring tool ---
     fit_score_min: int = 0
     fit_score_max: int = 100
+    score_jobs_max_ids: int = Field(default=10, gt=0)  # jobs per score_jobs call
+    score_max_workers: int = Field(default=5, gt=0)  # parallel Claude calls while scoring
+    # Bump when the scoring prompt or FitAssessment fields change, to ignore old cache entries.
+    scoring_version: str = "v1"
 
     # --- Paths ---
     # sample_data/ is committed (fictional data only); data/ is gitignored (personal data).
@@ -70,7 +77,7 @@ class Settings(BaseSettings):
     sample_resume_path: Path = PROJECT_ROOT / "sample_data" / "sample_resume.md"
     data_dir: Path = PROJECT_ROOT / "data"
     upload_dir: Path = PROJECT_ROOT / "data" / "uploads"  # resumes uploaded in the UI
-    cache_dir: Path = PROJECT_ROOT / "data" / "cache"  # parsed resumes, keyed by content hash
+    cache_dir: Path = PROJECT_ROOT / "data" / "cache"  # tool results, keyed by content hash
     db_path: Path = PROJECT_ROOT / "data" / "job_hunt.db"
 
     # --- Resume tool ---

@@ -20,7 +20,7 @@ from llm.client import AnthropicClient, LLMClient
 from models import AgentRun, AgentStep, RunStatus, StepKind
 from tools.catalog import build_registry
 from tools.resume import ResumeProfile, read_resume
-from ui.results import collect_results
+from ui.results import RunResults, collect_results
 from ui.trace_view import group_by_turn, step_label
 
 EFFORT_LEVELS: list[Effort] = ["low", "medium", "high", "xhigh", "max"]
@@ -110,9 +110,14 @@ def render_result(run: AgentRun, model: str) -> None:
     columns[3].metric("Tokens out", f"{run.total_output_tokens:,}")
     columns[4].metric("Est. cost", f"${cost:.4f}" if cost is not None else "n/a")
 
-    answer_tab, resume_tab, trace_tab = st.tabs(["Answer details", "Resume", "Trace"])
+    results = collect_results(run)
+    answer_tab, jobs_tab, resume_tab, trace_tab = st.tabs(
+        ["Answer details", "Jobs", "Resume", "Trace"]
+    )
+    with jobs_tab:
+        render_jobs(results)
     with resume_tab:
-        profile = collect_results(run).profile
+        profile = results.profile
         if profile is None:
             st.info("The agent didn't read a resume in this run.")
         else:
@@ -121,6 +126,51 @@ def render_result(run: AgentRun, model: str) -> None:
         render_trace(run)
     with answer_tab:
         st.caption("Totals above count every request, including Claude calls made inside tools.")
+
+
+def jobs_table(results: RunResults) -> list[dict[str, object]]:
+    """One row per scored job, best fit first, ready for st.dataframe."""
+    rows: list[dict[str, object]] = []
+    for score in sorted(results.scores.values(), key=lambda s: s.score, reverse=True):
+        job = results.jobs.get(score.job_id)
+        if job is None:  # scored but never seen in a search result: nothing to show
+            continue
+        rows.append(
+            {
+                "Fit": score.score,
+                "Title": job.title,
+                "Company": job.company,
+                "Location": job.location,
+                "Why": score.reasoning,
+                "Matched": ", ".join(score.matched_skills),
+                "Missing": ", ".join(score.missing_skills),
+                "Link": str(job.url) if job.url else None,
+            }
+        )
+    return rows
+
+
+def render_jobs(results: RunResults) -> None:
+    """Draw the scored jobs as a sortable table (click a column header to sort)."""
+    rows = jobs_table(results)
+    if not rows:
+        st.info("The agent didn't score any jobs in this run.")
+        return
+    st.dataframe(
+        rows,
+        hide_index=True,
+        column_config={
+            "Fit": st.column_config.ProgressColumn(
+                "Fit",
+                min_value=settings.fit_score_min,
+                max_value=settings.fit_score_max,
+                format="%d",
+            ),
+            "Why": st.column_config.TextColumn("Why", width="large"),
+            "Link": st.column_config.LinkColumn("Link", display_text="Open posting"),
+        },
+    )
+    st.caption("Hover over a cell to read it in full. Links open the posting in a new tab.")
 
 
 def render_profile(profile: ResumeProfile) -> None:
@@ -240,7 +290,7 @@ def main() -> None:
     st.title("🔎 Job-Hunt Agent")
     st.caption(
         "Give the agent a goal and watch it think, call tools and observe the results. "
-        "It reads the chosen resume and searches 20 mock jobs."
+        "It reads the chosen resume, searches 20 mock jobs and scores the best ones."
     )
     model, effort, max_turns = sidebar()
     resume_path = resume_picker()

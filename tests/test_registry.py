@@ -94,10 +94,18 @@ def default_registry() -> ToolRegistry:
     return build_registry(FakeLLMClient(), settings.sample_resume_path)
 
 
-def test_default_registry_offers_read_resume_then_job_search() -> None:
+def test_default_registry_offers_tools_in_workflow_order() -> None:
     definitions = default_registry().definitions()
-    assert [d["name"] for d in definitions] == ["read_resume", "job_search"]
+    assert [d["name"] for d in definitions] == ["read_resume", "job_search", "score_jobs"]
     assert definitions[1]["input_schema"]["required"] == ["query"]
+    assert definitions[2]["input_schema"]["required"] == ["job_ids"]
+
+
+def test_score_jobs_rejects_more_ids_than_the_limit() -> None:
+    too_many = [f"job-{n:03d}" for n in range(settings.score_jobs_max_ids + 1)]
+    outcome = default_registry().execute("score_jobs", {"job_ids": too_many})
+    assert outcome.is_error is True
+    assert "job_ids" in outcome.content
 
 
 def test_default_registry_runs_job_search_end_to_end() -> None:

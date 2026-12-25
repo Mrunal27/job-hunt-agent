@@ -6,6 +6,7 @@ from llm.client import LLMClient
 from tools.job_search import JobSearchInput, job_search
 from tools.registry import Tool, ToolRegistry
 from tools.resume import READ_RESUME, ReadResumeInput, read_resume
+from tools.scoring import SCORE_JOBS, ScoreJobsInput, score_jobs
 
 JOB_SEARCH_TOOL = Tool(
     name="job_search",
@@ -26,6 +27,13 @@ READ_RESUME_DESCRIPTION = (
     "so your search keywords and recommendations match the candidate."
 )
 
+SCORE_JOBS_DESCRIPTION = (
+    "Score how well the candidate fits specific jobs, by job id from job_search results. "
+    "Returns, best first, a fit score from 0 to 100 for each job, the reasoning, and the "
+    "skills the candidate matches or is missing. Call it once with all the promising ids "
+    "rather than once per job. Unknown ids are an error."
+)
+
 
 def build_registry(llm: LLMClient, resume_path: Path) -> ToolRegistry:
     """Return a registry of every tool, wired to this run's LLM client and resume file."""
@@ -39,4 +47,12 @@ def build_registry(llm: LLMClient, resume_path: Path) -> ToolRegistry:
         )
     )
     registry.register(JOB_SEARCH_TOOL)
+    registry.register(
+        Tool(
+            name=SCORE_JOBS,
+            description=SCORE_JOBS_DESCRIPTION,
+            input_model=ScoreJobsInput,
+            handler=lambda args: score_jobs(args, resume_path, llm),
+        )
+    )
     return registry

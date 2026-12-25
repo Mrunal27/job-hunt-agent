@@ -4,13 +4,16 @@ from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
+from tools.scoring import FitAssessment
 
 import ui.app
 from config import PROJECT_ROOT, Effort, settings
 from llm.client import LLMClient
+from models import FitScore, Job
 from tests.fakes import FakeLLMClient, message, text, thinking, tool_use
 from tools.resume import ResumeFacts
-from ui.app import resume_choices, save_upload
+from ui.app import jobs_table, resume_choices, save_upload
+from ui.results import RunResults
 
 FACTS = ResumeFacts(
     summary="Senior SDET moving into AI engineering.",
@@ -146,3 +149,45 @@ def test_resume_choices_list_the_sample_then_supported_uploads(tmp_path: Path) -
     (tmp_path / "notes.docx").write_bytes(b"x")
     choices = resume_choices(tmp_path)
     assert list(choices.values()) == [settings.sample_resume_path, tmp_path / "mine.pdf"]
+
+
+def test_jobs_tab_shows_scored_jobs_best_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    search = {"query": "test automation python", "limit": 3}  # returns job-002 and job-020
+    fake = FakeLLMClient(
+        message(tool_use("t1", "job_search", search), stop_reason="tool_use"),
+        message(
+            tool_use("t2", "score_jobs", {"job_ids": ["job-020", "job-002"]}),
+            stop_reason="tool_use",
+        ),
+        message(text("job-002 scores highest.")),
+        parsed=[
+            FACTS,  # score_jobs reads the resume first
+            FitAssessment(
+                score=55, reasoning="Manager role.", matched_skills=[], missing_skills=[]
+            ),
+            FitAssessment(
+                score=91, reasoning="Strong.", matched_skills=["Python"], missing_skills=[]
+            ),
+        ],
+    )
+    use_fake(monkeypatch, fake)
+    monkeypatch.setattr(settings, "score_max_workers", 1)  # scripted replies in job order
+    app = start_app()
+    app.button[0].click().run()
+    assert not app.exception
+    table = app.dataframe[0].value
+    assert list(table["Fit"]) == [91, 55]
+    assert list(table["Title"]) == ["Senior SDET", "Engineering Manager, Test Automation"]
+
+
+def test_jobs_table_skips_scores_for_jobs_never_seen() -> None:
+    job = Job(id="j1", title="AI Test Engineer", company="Acme", location="Remote", description="")
+    results = RunResults(
+        jobs={"j1": job},
+        scores={
+            "j1": FitScore(job_id="j1", score=70, reasoning="ok"),
+            "ghost": FitScore(job_id="ghost", score=99, reasoning="?"),
+        },
+    )
+    rows = jobs_table(results)
+    assert [row["Title"] for row in rows] == ["AI Test Engineer"]

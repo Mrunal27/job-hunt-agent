@@ -26,9 +26,17 @@ class LLMClient(Protocol):
         ...
 
     def parse(
-        self, *, system: str, prompt: str, output_model: type[ModelT]
+        self,
+        *,
+        system: str,
+        prompt: str,
+        output_model: type[ModelT],
+        effort: Effort | None = None,
     ) -> tuple[ModelT, TokenUsage]:
-        """One structured-output request: Claude's reply, validated as `output_model`."""
+        """One structured-output request: Claude's reply, validated as `output_model`.
+
+        `effort` overrides the client's effort for this request only.
+        """
         ...
 
 
@@ -74,7 +82,12 @@ class AnthropicClient:
         )
 
     def parse(
-        self, *, system: str, prompt: str, output_model: type[ModelT]
+        self,
+        *,
+        system: str,
+        prompt: str,
+        output_model: type[ModelT],
+        effort: Effort | None = None,
     ) -> tuple[ModelT, TokenUsage]:
         """One structured-output request, used by tools that need Claude as a function.
 
@@ -88,7 +101,7 @@ class AnthropicClient:
             messages=[{"role": "user", "content": prompt}],
             output_format=output_model,
             thinking={"type": "adaptive", "display": settings.llm_thinking_display},
-            output_config={"effort": self.effort},
+            output_config={"effort": effort or self.effort},
             betas=[settings.llm_fallback_beta] if self.uses_fallback else anthropic.omit,
             fallbacks="default" if self.uses_fallback else anthropic.omit,
         )
