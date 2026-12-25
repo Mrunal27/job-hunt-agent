@@ -1,12 +1,12 @@
 """Tests for the score_jobs tool: job lookup, structured scoring, caching and parallel calls."""
 
 import pytest
-from tools.scoring import FitAssessment, ScoreJobsInput, ScoreJobsResult, score_jobs
 
 from config import settings
 from models import Job, TokenUsage
 from tests.fakes import FakeLLMClient
 from tools.resume import ResumeFacts
+from tools.scoring import FitAssessment, ScoreJobsInput, ScoreJobsResult, score_jobs
 
 RESUME_FACTS = ResumeFacts(
     summary="Senior SDET moving into AI engineering.",

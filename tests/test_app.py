@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
-from tools.scoring import FitAssessment
 
 import ui.app
 from config import PROJECT_ROOT, Effort, settings
@@ -12,6 +11,7 @@ from llm.client import LLMClient
 from models import FitScore, Job
 from tests.fakes import FakeLLMClient, message, text, thinking, tool_use
 from tools.resume import ResumeFacts
+from tools.scoring import FitAssessment
 from ui.app import jobs_table, resume_choices, save_upload
 from ui.results import RunResults
 

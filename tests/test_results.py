@@ -1,10 +1,9 @@
 """Tests for collect_results: typed results pulled out of a finished run."""
 
-from tools.scoring import SCORE_JOBS, ScoreJobsResult
-
 from models import AgentRun, AgentStep, FitScore, Job, RunStatus, StepKind
 from tools.job_search import JobSearchResult
 from tools.resume import READ_RESUME, ResumeProfile
+from tools.scoring import SCORE_JOBS, ScoreJobsResult
 from ui.results import collect_results
 
 PROFILE = ResumeProfile(
